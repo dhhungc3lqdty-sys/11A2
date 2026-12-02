@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MC Control - Ai Là Triệu Phú (Địa Danh Lào Cai Sau Sáp Nhập)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Be+Vietnam+Pro:wght@400;600;700;800&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Be Vietnam Pro', sans-serif;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.18) 0%, transparent 45%),
+        radial-gradient(circle at 80% 20%, rgba(251, 191, 36, 0.15) 0%, transparent 45%),
+        radial-gradient(circle at 50% 40%, #1e3a8a 0%, #0f172a 55%, #020617 100%);
+      color: #ffffff;
+    }
+    .font-title { font-family: 'Montserrat', sans-serif; }
+    .font-num { font-family: 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+    .gold-text {
+      background: linear-gradient(to bottom, #fef08a 0%, #f59e0b 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hex-question {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(23, 37, 84, 0.95) 100%);
+      border: 3px solid #38bdf8;
+      box-shadow: 0 0 30px rgba(56, 189, 248, 0.4), inset 0 0 20px rgba(56, 189, 248, 0.2);
+      clip-path: polygon(26px 0, calc(100% - 26px) 0, 100% 50%, calc(100% - 26px) 100%, 26px 100%, 0 50%);
+    }
+    .hex-card {
+      background: linear-gradient(180deg, #0f172a 0%, #1e3a8a 100%);
+      border: 2px solid #fbbf24;
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.25);
+      clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 22px 100%, 0 50%);
+      transition: all 0.3s ease;
+    }
+    .hex-correct {
+      background: linear-gradient(180deg, #10b981 0%, #047857 100%) !important;
+      border-color: #a7f3d0 !important;
+      box-shadow: 0 0 30px rgba(16, 185, 129, 0.9) !important;
+      animation: pulseCorrect 0.6s ease-in-out 3;
+    }
+    @keyframes pulseCorrect {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <audio id="audioIntro" src="/audio/intro.mp3" loop preload="auto"></audio>
+  <audio id="audioCountdown" src="/audio/countdown20s.mp3" preload="auto"></audio>
+  <audio id="audioCorrect" src="/audio/correct.mp3" preload="auto"></audio>
+  <audio id="audioChampion" src="/audio/champion.mp3" preload="auto"></audio>
+
+  <header class="bg-slate-950/85 backdrop-blur border-b border-amber-400/40 px-6 py-3 flex flex-wrap justify-between items-center gap-3 shadow-lg">
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 rounded-full bg-gradient-to-br from-blue-600 to-slate-900 border-2 border-amber-400 flex items-center justify-center text-2xl shadow shadow-amber-400/40">
+        🏔️
+      </div>
+      <div>
+        <h1 class="font-title font-black text-base sm:text-xl uppercase tracking-wider gold-text">
+          AI LÀ TRIỆU PHÚ • ĐỊA DANH XÃ, PHƯỜNG LÀO CAI SAU SÁP NHẬP
+        </h1>
+        <p class="text-xs text-sky-300 font-semibold">20 giây/câu • Đúng +5 điểm • Không loại • Xếp hạng theo mili-giây</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <span class="bg-sky-900/80 border border-sky-400/60 text-sky-200 font-bold px-3.5 py-1.5 rounded-xl text-sm">
+        👥 Thí sinh: <span id="playerCount" class="text-amber-300 font-num text-lg">0</span>
+      </span>
+      <button onclick="toggleIntroMusic()"
+        class="bg-indigo-700 hover:bg-indigo-600 border border-indigo-400 text-white font-bold px-3.5 py-1.5 rounded-xl text-sm transition">
+        🔊 Nhạc chờ
+      </button>
+      <button onclick="exportExcel()"
+        class="bg-emerald-600 hover:bg-emerald-500 border border-emerald-400 text-white font-bold px-4 py-1.5 rounded-xl text-sm shadow transition">
+        📥 Tải kết quả Excel
+      </button>
+      <button onclick="resetGame()"
+        class="bg-slate-800 hover:bg-slate-700 border border-slate-500 text-slate-200 font-bold px-3 py-1.5 rounded-xl text-sm transition">
+        🔄 Làm mới
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto p-5 flex flex-col justify-center">
+
+    <section id="adminLobby" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+      <div class="lg:col-span-5 bg-slate-900/90 rounded-3xl border-2 border-amber-400/80 shadow-2xl p-6 text-center">
+        <span class="inline-block bg-amber-500/20 border border-amber-400 text-amber-300 font-title font-extrabold text-xs px-4 py-1 rounded-full uppercase tracking-wider mb-4">
+          QUÉT MÃ QR ĐỂ VÀO GHẾ NÓNG
+        </span>
+        <div id="qrcode" class="inline-block p-3.5 bg-white border-4 border-amber-400 rounded-2xl shadow-lg shadow-amber-500/20 mb-4"></div>
+        <div class="bg-slate-950/80 border border-sky-500/40 rounded-xl p-3 mb-5">
+          <div class="text-xs text-slate-400 mb-1">Đường link tham gia trực tiếp:</div>
+          <div id="joinUrlText" class="font-bold text-sky-300 text-sm break-all"></div>
+        </div>
+        <button id="btnStartGame" onclick="nextQuestion()"
+          class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 hover:brightness-110 text-slate-950 font-title font-black text-xl uppercase tracking-wider shadow-xl shadow-amber-500/30 active:scale-95 transition">
+          🚀 BẮT ĐẦU CUỘC THI
+        </button>
+      </div>
+
+      <div class="lg:col-span-7 bg-slate-900/85 rounded-3xl border-2 border-sky-500/50 shadow-2xl p-6 min-h-[410px] flex flex-col">
+        <h2 class="font-title font-extrabold text-xl text-sky-300 uppercase mb-4 flex justify-between items-center border-b border-sky-500/30 pb-3">
+          <span>Danh sách thí sinh trong trường quay</span>
+          <span class="text-xs font-bold text-emerald-400 animate-pulse">● ĐANG MỞ PHÒNG</span>
+        </h2>
+        <div id="lobbyPlayerList" class="flex flex-wrap gap-2.5 content-start flex-1 overflow-y-auto max-h-[330px]">
+          <p class="text-slate-400 italic">Đang chờ các thí sinh quét mã QR tham gia...</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="adminQuestion" class="hidden">
+      <div class="flex flex-wrap justify-between items-center gap-4 mb-3">
+        <div class="flex items-center gap-3">
+          <span id="adminQBadge" class="bg-amber-500 text-slate-950 font-title font-black px-5 py-1.5 rounded-full text-base uppercase shadow-lg">
+            CÂU 1 / 10
+          </span>
+          <span id="answerProgressBadge" class="bg-sky-900/90 border border-sky-400 text-sky-200 font-bold px-4 py-1.5 rounded-full text-sm">
+            Đã chốt đáp án: 0 / 0
+          </span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <span class="text-xs uppercase tracking-widest text-sky-300 font-bold">Đồng hồ</span>
+          <div id="adminTimerCircle" class="w-16 h-16 rounded-full bg-slate-950 border-4 border-amber-400 text-amber-300 font-num font-extrabold text-3xl flex items-center justify-center shadow-lg shadow-amber-500/40">
+            20
+          </div>
+        </div>
+      </div>
+
+      <div class="w-full bg-slate-900 h-2.5 rounded-full overflow-hidden mb-4 border border-sky-500/40">
+        <div id="adminProgressBar" class="bg-gradient-to-r from-emerald-400 via-sky-400 to-amber-400 h-full transition-all duration-100" style="width: 100%"></div>
+      </div>
+
+      <div id="adminMediaRow" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center mb-4">
+        <div id="adminImageWrap" class="lg:col-span-5 hidden rounded-2xl overflow-hidden border-2 border-amber-400/80 shadow-xl bg-slate-950">
+          <img id="adminImage" src="" alt="Địa danh Lào Cai" class="w-full h-56 object-cover"
+            onerror="document.getElementById('adminImageWrap').classList.add('hidden')" />
+        </div>
+        <div id="adminTextCol" class="lg:col-span-7 flex flex-col gap-3">
+          <div id="adminHintBox" class="hidden bg-sky-950/90 border border-amber-400/60 rounded-2xl px-5 py-3 text-amber-200 font-semibold text-base"></div>
+          <div class="hex-question px-8 py-6 text-center">
+            <h2 id="adminQText" class="text-xl sm:text-2xl font-bold text-white leading-snug"></h2>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+        <div id="cardA" class="hex-card px-8 py-4 text-white font-bold text-lg flex items-start gap-3">
+          <span class="text-amber-400 font-title font-black text-xl shrink-0">A:</span>
+          <span id="adminOptA" class="pt-0.5"></span>
+        </div>
+        <div id="cardB" class="hex-card px-8 py-4 text-white font-bold text-lg flex items-start gap-3">
+          <span class="text-amber-400 font-title font-black text-xl shrink-0">B:</span>
+          <span id="adminOptB" class="pt-0.5"></span>
+        </div>
+        <div id="cardC" class="hex-card px-8 py-4 text-white font-bold text-lg flex items-start gap-3">
+          <span class="text-amber-400 font-title font-black text-xl shrink-0">C:</span>
+          <span id="adminOptC" class="pt-0.5"></span>
+        </div>
+        <div id="cardD" class="hex-card px-8 py-4 text-white font-bold text-lg flex items-start gap-3">
+          <span class="text-amber-400 font-title font-black text-xl shrink-0">D:</span>
+          <span id="adminOptD" class="pt-0.5"></span>
+        </div>
+      </div>
+
+      <div id="postQuestionPanel" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-slate-900/90 rounded-3xl border border-sky-500/50 p-5 shadow-xl">
+          <h3 class="font-title font-black text-lg uppercase gold-text mb-3">🏅 Bảng Xếp Hạng Tạm Thời (Top 10)</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-sky-500/30 text-sky-300 text-xs uppercase">
+                  <th class="py-2 px-3">Hạng</th>
+                  <th class="py-2 px-3">Thí sinh</th>
+                  <th class="py-2 px-3 text-center">Điểm</th>
+                  <th class="py-2 px-3 text-right">Tổng thời gian đúng</th>
+                </tr>
+              </thead>
+              <tbody id="miniLeaderboardBody" class="divide-y divide-slate-800 font-semibold text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-slate-900/90 rounded-3xl border border-amber-400/50 p-5 shadow-xl flex flex-col justify-between">
+          <div>
+            <h3 class="font-title font-black text-lg uppercase text-sky-300 mb-3">📊 Thống kê lựa chọn</h3>
+            <div id="optionStats" class="grid grid-cols-2 gap-3 mb-5"></div>
+          </div>
+          <button id="btnNextQuestion" onclick="nextQuestion()"
+            class="w-full py-4 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:brightness-110 border border-sky-300 text-white font-title font-black text-lg uppercase tracking-wider shadow-lg shadow-sky-500/30 active:scale-95 transition">
+            ➡️ CÂU HỎI TIẾP THEO
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="adminFinal" class="hidden bg-slate-900/95 rounded-3xl border-4 border-amber-400 shadow-2xl p-8 text-center">
+      <div class="text-6xl mb-2">👑</div>
+      <h2 class="font-title text-3xl sm:text-4xl font-black uppercase tracking-wider gold-text mb-2">VINH DANH QUÁN QUÂN</h2>
+      <p class="text-sky-300 font-semibold mb-6">Chúc mừng thí sinh xuất sắc nhất am hiểu địa danh tỉnh Lào Cai!</p>
+
+      <div id="championBox" class="inline-block bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-amber-500/20 border-2 border-amber-400 rounded-3xl px-10 py-5 mb-8 shadow-lg"></div>
+
+      <div class="max-w-3xl mx-auto overflow-x-auto mb-6">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-sky-950/90 text-sky-300 text-xs uppercase border-b border-sky-500/40">
+              <th class="py-3 px-4 rounded-l-xl">Hạng</th>
+              <th class="py-3 px-4">Họ và Tên</th>
+              <th class="py-3 px-4 text-center">Số câu đúng</th>
+              <th class="py-3 px-4 text-center">Tổng điểm</th>
+              <th class="py-3 px-4 text-right rounded-r-xl">Tổng thời gian đúng</th>
+            </tr>
+          </thead>
+          <tbody id="finalLeaderboardBody" class="divide-y divide-slate-800 font-bold"></tbody>
+        </table>
+      </div>
+
+      <button onclick="exportExcel()"
+        class="px-8 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 border-2 border-emerald-300 text-white font-title font-black text-lg uppercase tracking-wide shadow-xl transition">
+        📥 TẢI BẢNG KẾT QUẢ EXCEL (.XLSX)
+      </button>
+    </section>
+
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let latestLeaderboard = [];
+    let totalQuestionsCount = 10;
+    let adminTimer = null;
+    let beepTimer = null;
+    let audioCtx = null;
+
+    const publicJoinUrl = window.location.origin + '/';
+    document.getElementById('joinUrlText').textContent = publicJoinUrl;
+    new QRCode(document.getElementById('qrcode'), {
+      text: publicJoinUrl,
+      width: 210,
+      height: 210,
+      colorDark: '#0f172a',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.H
+    });
+
+    socket.emit('admin:join');
+
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type = 'triangle', volume = 0.09) {
+      const ctx = getAudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.value = volume;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + duration);
+    }
+
+    function toggleIntroMusic() {
+      const intro = document.getElementById('audioIntro');
+      if (intro.paused) {
+        intro.play().catch(() => alert('Chưa có file public/audio/intro.mp3. Bạn có thể chèn nhạc nền vào thư mục public/audio/.'));
+      } else {
+        intro.pause();
+      }
+    }
+
+    function stopAllAudio() {
+      ['audioIntro', 'audioCountdown', 'audioCorrect', 'audioChampion'].forEach(id => {
+        const el = document.getElementById(id);
+        el.pause();
+        el.currentTime = 0;
+      });
+      if (beepTimer) {
+        clearInterval(beepTimer);
+        beepTimer = null;
+      }
+    }
+
+    function startCountdownAudio() {
+      stopAllAudio();
+      const audio = document.getElementById('audioCountdown');
+      audio.play().catch(() => {
+        let sec = 20;
+        playTone(440, 0.09, 'triangle', 0.09);
+        beepTimer = setInterval(() => {
+          sec--;
+          if (sec <= 0) return clearInterval(beepTimer);
+          playTone(sec <= 5 ? 880 : 440, 0.09, 'triangle', sec <= 5 ? 0.12 : 0.08);
+        }, 1000);
+      });
+    }
+
+    function playCorrectSound() {
+      const audio = document.getElementById('audioCorrect');
+      audio.currentTime = 0;
+      audio.play().catch(() => {
+        playTone(523.25, 0.12, 'triangle', 0.1);
+        setTimeout(() => playTone(659.25, 0.12, 'triangle', 0.1), 130);
+        setTimeout(() => playTone(783.99, 0.25, 'triangle', 0.12), 260);
+      });
+    }
+
+    function playChampionSound() {
+      stopAllAudio();
+      const audio = document.getElementById('audioChampion');
+      audio.play().catch(() => {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          setTimeout(() => playTone(f, 0.25, 'triangle', 0.12), i * 160);
+        });
+      });
+    }
+
+    function renderPlayers(players) {
+      document.getElementById('playerCount').textContent = players.length;
+      const box = document.getElementById('lobbyPlayerList');
+      if (!players.length) {
+        box.innerHTML = '<p class="text-slate-400 italic">Đang chờ các thí sinh quét mã QR tham gia...</p>';
+        return;
+      }
+      box.innerHTML = players.map(p => `
+        <span class="px-3.5 py-2 rounded-xl font-bold text-sm border ${p.connected ? 'bg-blue-950/90 text-amber-300 border-amber-400/60' : 'bg-slate-800 text-slate-500 border-slate-700'}">
+          ${p.name}
+        </span>
+      `).join('');
+    }
+
+    socket.on('admin:sync', (data) => {
+      totalQuestionsCount = data.totalQuestions || 10;
+      latestLeaderboard = data.leaderboard || [];
+      renderPlayers(data.players || []);
+    });
+
+    socket.on('admin:playersUpdated', renderPlayers);
+
+    socket.on('admin:answerProgress', ({ answered, totalPlayers }) => {
+      document.getElementById('answerProgressBadge').textContent = `Đã chốt đáp án: ${answered} / ${totalPlayers}`;
+    });
+
+    function nextQuestion() {
+      socket.emit('admin:nextQuestion');
+    }
+
+    function resetGame() {
+      if (confirm('Bạn có chắc muốn xóa toàn bộ điểm và bắt đầu phiên thi mới?')) {
+        stopAllAudio();
+        socket.emit('admin:resetGame');
+        document.getElementById('adminLobby').classList.remove('hidden');
+        document.getElementById('adminQuestion').classList.add('hidden');
+        document.getElementById('adminFinal').classList.add('hidden');
+      }
+    }
+
+    socket.on('game:newQuestion', (q) => {
+      totalQuestionsCount = q.totalQuestions;
+      document.getElementById('adminLobby').classList.add('hidden');
+      document.getElementById('adminFinal').classList.add('hidden');
+      document.getElementById('adminQuestion').classList.remove('hidden');
+      document.getElementById('postQuestionPanel').classList.add('hidden');
+
+      document.getElementById('adminQBadge').textContent = `CÂU ${q.questionNumber} / ${q.totalQuestions}`;
+      document.getElementById('adminQText').textContent = q.question;
+      document.getElementById('adminOptA').textContent = q.options.A;
+      document.getElementById('adminOptB').textContent = q.options.B;
+      document.getElementById('adminOptC').textContent = q.options.C;
+      document.getElementById('adminOptD').textContent = q.options.D;
+
+      const imgWrap = document.getElementById('adminImageWrap');
+      const imgEl = document.getElementById('adminImage');
+      const textCol = document.getElementById('adminTextCol');
+      if (q.imageUrl) {
+        imgEl.src = q.imageUrl;
+        imgWrap.classList.remove('hidden');
+        textCol.className = 'lg:col-span-7 flex flex-col gap-3';
+      } else {
+        imgWrap.classList.add('hidden');
+        textCol.className = 'lg:col-span-12 flex flex-col gap-3';
+      }
+
+      const hintBox = document.getElementById('adminHintBox');
+      if (q.hint) {
+        hintBox.textContent = q.hint;
+        hintBox.classList.remove('hidden');
+      } else {
+        hintBox.classList.add('hidden');
+      }
+
+      const totalP = document.getElementById('playerCount').textContent;
+      document.getElementById('answerProgressBadge').textContent = `Đã chốt đáp án: 0 / ${totalP}`;
+
+      ['A', 'B', 'C', 'D'].forEach(k => {
+        const el = document.getElementById('card' + k);
+        el.classList.remove('hex-correct', 'opacity-35');
+      });
+
+      startCountdownAudio();
+
+      if (adminTimer) clearInterval(adminTimer);
+      const start = Date.now();
+      adminTimer = setInterval(() => {
+        const left = Math.max(0, q.timeLimitMs - (Date.now() - start));
+        document.getElementById('adminTimerCircle').textContent = Math.ceil(left / 1000);
+        document.getElementById('adminProgressBar').style.width = (left / q.timeLimitMs * 100) + '%';
+        if (left <= 0) clearInterval(adminTimer);
+      }, 100);
+    });
+
+    socket.on('admin:questionEnded', (data) => {
+      if (adminTimer) clearInterval(adminTimer);
+      stopAllAudio();
+      playCorrectSound();
+      latestLeaderboard = data.leaderboard;
+
+      ['A', 'B', 'C', 'D'].forEach(k => {
+        const el = document.getElementById('card' + k);
+        if (k === data.correctOption) el.classList.add('hex-correct');
+        else el.classList.add('opacity-35');
+      });
+
+      document.getElementById('optionStats').innerHTML = ['A', 'B', 'C', 'D'].map(k => `
+        <div class="p-3 rounded-xl border ${k === data.correctOption ? 'bg-emerald-900/60 border-emerald-400 text-emerald-300' : 'bg-slate-950/70 border-slate-700 text-slate-300'} font-bold flex justify-between text-sm">
+          <span>Đáp án ${k} ${k === data.correctOption ? '✓' : ''}</span>
+          <span class="font-num text-lg">${data.optionCounts[k]}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('miniLeaderboardBody').innerHTML = data.leaderboard.slice(0, 10).map(p => `
+        <tr>
+          <td class="py-2.5 px-3 font-num text-lg ${p.rank === 1 ? 'text-amber-400' : 'text-sky-300'}">#${p.rank}</td>
+          <td class="py-2.5 px-3 text-white">${p.name}</td>
+          <td class="py-2.5 px-3 text-center text-emerald-400 font-num text-lg">${p.score}</td>
+          <td class="py-2.5 px-3 text-right text-slate-300 font-num text-base">${p.formattedTime}</td>
+        </tr>
+      `).join('');
+
+      const btnNext = document.getElementById('btnNextQuestion');
+      if (data.isLastQuestion) {
+        btnNext.textContent = '🏆 VINH DANH QUÁN QUÂN';
+        btnNext.onclick = () => socket.emit('admin:finishGame');
+      } else {
+        btnNext.textContent = '➡️ CÂU HỎI TIẾP THEO';
+        btnNext.onclick = nextQuestion;
+      }
+
+      document.getElementById('postQuestionPanel').classList.remove('hidden');
+    });
+
+    socket.on('game:finalLeaderboard', (board) => {
+      playChampionSound();
+      latestLeaderboard = board;
+      document.getElementById('adminLobby').classList.add('hidden');
+      document.getElementById('adminQuestion').classList.add('hidden');
+      document.getElementById('adminFinal').classList.remove('hidden');
+
+      const champions = board.filter(p => p.rank === 1);
+      document.getElementById('championBox').innerHTML = champions.length
+        ? champions.map(c => `
+            <div class="font-title text-2xl sm:text-3xl font-black text-white uppercase">${c.name}</div>
+            <div class="text-amber-300 font-bold mt-1">${c.score} điểm • Tổng thời gian đúng: ${c.formattedTime}</div>
+          `).join('<hr class="my-3 border-amber-400/40"/>')
+        : '<div class="text-slate-400">Chưa có dữ liệu thí sinh</div>';
+
+      document.getElementById('finalLeaderboardBody').innerHTML = board.map(p => `
+        <tr class="${p.rank === 1 ? 'bg-amber-500/15' : ''}">
+          <td class="py-3 px-4 font-num text-xl text-amber-400">#${p.rank}</td>
+          <td class="py-3 px-4 text-white">${p.name}</td>
+          <td class="py-3 px-4 text-center text-sky-300">${p.correctCount} / ${totalQuestionsCount}</td>
+          <td class="py-3 px-4 text-center text-emerald-400 font-num text-xl">${p.score}</td>
+          <td class="py-3 px-4 text-right text-slate-300 font-num text-lg">${p.formattedTime}</td>
+        </tr>
+      `).join('');
+    });
+
+    function exportExcel() {
+      if (!latestLeaderboard.length) {
+        return alert('Chưa có dữ liệu bảng xếp hạng để xuất Excel!');
+      }
+      const rows = latestLeaderboard.map(p => ({
+        'Thứ hạng': p.rank,
+        'Họ và Tên': p.name,
+        'Số câu đúng': p.correctCount,
+        'Tổng điểm': p.score,
+        'Tổng thời gian trả lời đúng (ms)': p.totalCorrectTimeMs,
+        'Tổng thời gian (giây)': p.formattedTime
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(rows);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'KetQua_DiaDanh_LaoCai');
+
+      const now = new Date();
+      const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+      XLSX.writeFile(workbook, `KetQua_AiLaTrieuPhu_LaoCai_${stamp}.xlsx`);
+    }
+  </script>
+</body>
+</html>
